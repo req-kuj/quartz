@@ -74,11 +74,21 @@ In the synth sources, the screen relabels knobs that change meaning, page titles
 
 ![wavetable](docs/images/synth_wavetable.png)
 
-## Grid, arc, crow
+## Grid, arc, MIDI knobs, crow
 
 Grid mirrors the cloud. In synth midi it turns into a keyboard laid out like [doubledecker](https://github.com/sixolet/doubledecker): a semitone per key across, a fourth per row up. C keys are brighter, and held notes light up, including ones from a MIDI keyboard.
 
 Arc lines up with norns sitting above it: ring 1 turns pages, rings 2 and 3 match encoders 2 and 3. Pages and choices sweep like a knob, lower left to lower right.
+
+A MIDI controller with knobs can work like arc. Built for the [EL4P](https://store.engineeringlab.co/products/el4p), but any controller that sends these CCs as absolute values (0 to 127) should work, on any channel:
+
+| CC | does |
+| --- | --- |
+| 16 | turns pages |
+| 17 | same as encoder 2 |
+| 18 | same as encoder 3 |
+
+Set "midi device" in PARAMS to the controller's slot in SYSTEM > DEVICES > MIDI. Knobs nudge a value from where it is, so nothing jumps when you change pages. If a knob is at its end, turn it back a little and then forward again. On the patch page, use the norns encoders. Extra knobs can be assigned in PARAMETERS > MAP.
 
 Crow is set up in PARAMS > crow. Inputs: seed clock, freeze gate, CV to any knob, or V/oct to pitch. Outputs: followed pitch, the cloud's envelope, random CV, or a freeze gate.
 
