@@ -394,6 +394,8 @@ function connect_midi(dev)
       play_top_note()
     elseif msg.type == "cc" and msg.cc == 64 then
       set_frozen(msg.val >= 64)
+    elseif msg.type == "cc" and msg.cc >= 16 and msg.cc <= 18 then
+      knob_cc(msg.cc - 15, msg.val)   -- EL4P knobs 1 to 3
     end
   end
 end
@@ -774,6 +776,51 @@ local function param_shape(id)
   else
     return params:get_raw(id), p.controlspec.minval < 0, nil
   end
+end
+
+-- EL4P: knob 1 turns pages, knobs 2 and 3 edit the page's two params.
+-- knobs nudge a value from wherever it is, so they respond right away and
+-- don't jump. the nudge is scaled by the room left on each side, so the knob
+-- and the value line up as you turn toward either end
+local KNOB_MAX_RATE = 4   -- keeps a small turn near the knob's end from leaping
+local knob = {{}, {}, {}}
+function knob_cc(n, val)
+  if n == 1 then
+    local new_page = math.floor(val * #pages / 128) + 1
+    -- only act when the knob itself moves to a new page position, so tiny
+    -- knob jitter can't undo a page turn made on the arc or encoder 1
+    local moved = knob[1].page and knob[1].page ~= new_page
+    knob[1].page = new_page
+    if moved and new_page ~= page then enc(1, new_page - page) end
+    return
+  end
+  local k, x = knob[n], val / 127
+  local last = k.x
+  k.x = x
+  local id = page_param(n - 1)
+  -- the first message only tells us where the knob is sitting
+  if not id or not last or x == last then return end
+  local pos, _, steps = param_shape(id)
+  -- start from the param's value unless this knob was the last to set it;
+  -- k.want keeps the travel between steps of a stepped param
+  if k.id ~= id or math.abs(k.pos - pos) > 0.001 then k.want = pos end
+  if x > last then
+    local rate = math.min(KNOB_MAX_RATE, (1 - k.want) / (1 - last))
+    k.want = k.want + (x - last) * rate
+  else
+    local rate = math.min(KNOB_MAX_RATE, k.want / last)
+    k.want = k.want - (last - x) * rate
+  end
+  k.want = util.clamp(k.want, 0, 1)
+  local p = params:lookup_param(id)
+  if p.t == params.tOPTION then
+    params:set(id, util.round(k.want * (steps - 1)) + 1)
+  elseif p.t == params.tNUMBER then
+    params:set(id, p.min + util.round(k.want * (p.max - p.min)))
+  else
+    params:set_raw(id, k.want)
+  end
+  k.id, k.pos = id, (param_shape(id))
 end
 
 -- segments laid out like a knob: first on the lower left, sweeping
