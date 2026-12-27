@@ -15,9 +15,9 @@ local IN_MODES = {"off", "seed (clock/gate)", "freeze (gate)", "cv > knob", "v/o
 local OUT_MODES = {"off", "follow pitch", "envelope", "random", "freeze gate"}
 -- knobs an input can modulate: param ids, and the names shown for them
 local TARGETS = {"time", "size", "shape", "density", "feedback", "drywet",
-  "cloud_reverb", "time_rnd", "size_rnd", "shape_rnd", "pitch_rnd"}
+  "cloud_reverb", "time_rnd", "size_rnd", "shape_rnd", "pitch_rnd", "filter"}
 local TARGET_NAMES = {"time", "size", "shape", "density", "feedback", "dry/wet",
-  "reverb", "time atten", "size atten", "shape atten", "pitch atten"}
+  "reverb", "time atten", "size atten", "shape atten", "pitch atten", "filter"}
 -- params whose engine command has a different name
 local CMD = {cloud_reverb = "reverb"}
 

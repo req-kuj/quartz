@@ -48,11 +48,14 @@ Each page is named after its first knob. Source comes first, then the main knobs
 | 6 shape | grain envelope, clicky to soft swells | attenurandom |
 | 7 feedback | longer, smeared tails | reverb: subtle below 0.5, a big wash above 0.7 |
 | 8 quality | dirty tape, clean tape, vintage digital, digital | input gain |
-| patch | randomize: every few clicks rolls a new patch | reset: turn until the bar fills |
+| 9 patch | randomize: every few clicks rolls a new patch | reset: turn until the bar fills |
+| 10 filter | center is off, left is lowpass, right is highpass | resonance |
 
-Randomize leaves the attenurandomizers alone. Neither randomize nor reset touches your source or MIDI setup.
+Randomize leaves the attenurandomizers and the filter alone. Neither randomize nor reset touches your source or MIDI setup.
 
 ![patch page](docs/images/patch_reset_half.png)
+
+The filter comes last and shapes everything you hear. It isn't part of Beads: it's a resonant state variable filter with soft clipping, inspired by the one in [eterna](https://github.com/etsuko-fm/eterna). At center it does nothing.
 
 Freeze holds the buffer so you can scrub it with time. Grains keep playing from what's frozen, as on Beads.
 

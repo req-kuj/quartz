@@ -43,7 +43,8 @@ end
 
 -- each page is named after its encoder 2 knob; like Beads, the main
 -- knobs share a page with their attenurandomizer. source comes first, then
--- the knobs in the order they sit on Beads, top to bottom and left to right
+-- the knobs in the order they sit on Beads, top to bottom and left to right.
+-- the filter is last: it is ours, not part of Beads
 local PATCH_PAGE = {name = "patch", a = "random_patch", b = "reset_patch", actions = true}
 local pages = {
   {name = "source", a = "source", b = "octave"},   -- b is the file for sample
@@ -55,6 +56,7 @@ local pages = {
   {name = "feedback", a = "feedback", b = "cloud_reverb"},
   {name = "quality", a = "quality", b = "gain"},
   PATCH_PAGE,
+  {name = "filter", a = "filter", b = "resonance"},
 }
 local page = 1
 
@@ -184,7 +186,18 @@ end
 
 -- patch: the sound-shaping knobs (not source, input, or midi setup)
 local PATCH = {"time", "time_rnd", "size", "size_rnd", "shape", "shape_rnd",
-  "pitch", "pitch_rnd", "density", "drywet", "feedback", "cloud_reverb", "quality"}
+  "pitch", "pitch_rnd", "density", "drywet", "feedback", "cloud_reverb", "quality",
+  "filter", "resonance"}
+
+-- the filter knob as text: off around the center, lowpass to the left,
+-- highpass to the right. the numbers match filter in Engine_Quartz.sc
+local function filter_name(v)
+  local t = (math.abs(v) - 0.03) / 0.97
+  if t <= 0 then return "off" end
+  local hz = v < 0 and 18000 * (60 / 18000) ^ t or 20 * (8000 / 20) ^ t
+  local text = hz >= 1000 and string.format("%.1fk", hz / 1000) or string.format("%.0f", hz)
+  return (v < 0 and "low " or "high ") .. text
+end
 
 -- briefly show a message in place of the title, like "randomized"
 local function flash(msg)
@@ -207,7 +220,7 @@ local function reset_patch()
 end
 
 -- random but musical: avoids silent density, delay mode, and wild pitch.
--- the four attenurandomizers stay where you set them
+-- the four attenurandomizers and the filter stay where you set them
 local function random_patch()
   local function r(lo, hi) return lo + math.random() * (hi - lo) end
   local intervals = {0, 0, 7, 12, -12, 5, -5, 19}
@@ -311,6 +324,14 @@ local function add_params()
     engine.quality(v - 1)
     clear_tape()   -- Beads starts a fresh buffer when the mode changes
   end)
+
+  -- the filter is newer than the rest of the engine. until norns restarts onto
+  -- it, the commands don't exist yet
+  params:add_control("filter", "filter", ControlSpec.new(-1, 1, "lin", 0, 0),
+    function(param) return filter_name(param:get()) end)
+  params:set_action("filter", function(v) if engine.filter then engine.filter(v) end end)
+  params:add_control("resonance", "resonance", ControlSpec.new(0, 1, "lin", 0, 0.2))
+  params:set_action("resonance", function(v) if engine.resonance then engine.resonance(v) end end)
 
   params:add_trigger("random_patch", "randomize patch")
   params:set_action("random_patch", function() random_patch() end)
@@ -424,7 +445,7 @@ end
 function init()
   needs_restart = install_plugin()
   -- a new engine file only loads after a restart; until then, ask for one
-  if not engine.scope then needs_restart = true end
+  if not engine.filter then needs_restart = true end
   add_params()
   if util.file_exists(last_state()) then params:read(last_state(), true) end
   params:bang()   -- send every value to the engine

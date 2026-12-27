@@ -1,7 +1,7 @@
 // Engine_Quartz: norns engine around the Quartz granular UGen (Beads DSP).
 //
 // One synth does everything: picks live input or a sample, tracks pitch,
-// runs Beads, and shapes played notes. quartz.lua sends it commands, one
+// runs Beads, shapes played notes, and filters the result. quartz.lua sends it commands, one
 // per param, and reads back a few values for crow and the screen.
 //
 // Source modes (the "source" control):
@@ -23,6 +23,37 @@ Engine_Quartz : CroneEngine {
 		^super.new(context, doneCallback);
 	}
 
+	// the filter at the end of the chain, not part of Beads. amount runs from
+	// -1 (lowpass, closed) through 0 (off, untouched) to 1 (highpass, closed).
+	// each side is a resonant state variable filter into soft clipping
+	*filter { arg sig, amount, resonance;
+		var svf = \SVF.asClass;   // from sc3-plugins; looked up by name so that
+		                          // a missing one can't stop norns' engines loading
+		var res = Lag.kr(resonance.clip(0, 1) * 0.92, 0.05);
+		var a = Lag.kr(amount.clip(-1, 1), 0.05);
+		// position past the small off zone around the center, 0..1 per side
+		var low = ((a.neg - 0.03) / 0.97).clip(0, 1);
+		var high = ((a - 0.03) / 0.97).clip(0, 1);
+		var lowFreq = low.linexp(0, 1, 18000, 60);
+		var highFreq = high.linexp(0, 1, 20, 8000);
+		var run = { arg in, freq, side, lp, hp;
+			// resonance eases in over the first part of the turn. otherwise a
+			// nudge off center would whistle at the very top or bottom
+			var q = res * (side * 4).clip(0, 1);
+			var out;
+			if (svf.notNil) {
+				out = in.collect({ arg ch; svf.ar(ch, freq, q, lp, 0, hp) });
+			} {
+				var rq = q.linlin(0, 0.92, 1.4, 0.1);
+				out = if (lp > 0) { RLPF.ar(in, freq, rq) } { RHPF.ar(in, freq, rq) };
+			};
+			out.tanh
+		};
+		// each side fades in just past the off zone, so there is no click
+		sig = sig + ((run.(sig, lowFreq, low, 1, 0) - sig) * (low * 30).clip(0, 1));
+		^sig + ((run.(sig, highFreq, high, 0, 1) - sig) * (high * 30).clip(0, 1));
+	}
+
 	alloc {
 		// argument defaults are placeholders: quartz.lua sends every value at startup
 		SynthDef(\quartz, {
@@ -33,6 +64,7 @@ Engine_Quartz : CroneEngine {
 			freeze=0, seed=2, quality=3, mono=1, gain=1,
 			source=0, note=48, gate=0, octave=0, glide=1, release=1.5,
 			threshold=0.02, dry_level=0, trig=0, clocked=0,
+			filter=0, resonance=0.2,
 			amp_bus=0, note_bus=0, samp_buf=0, use_sample=0, samp_speed=1,
 			in_amp_bus=0, scope_buf=0, phase_bus=0;
 
@@ -77,6 +109,7 @@ Engine_Quartz : CroneEngine {
 				EnvGen.kr(Env.asr(0.005, 1, release), gate)
 			]);
 			sig = (sig * vca) + (input * dry_level * (source >= 2));
+			sig = Engine_Quartz.filter(sig, filter, resonance);
 			Out.ar(out, sig);
 			// for crow outputs: loudness of the cloud and the followed note
 			Out.kr(amp_bus, Amplitude.kr(Mix(sig) * 0.5, 0.01, 0.15));
@@ -116,7 +149,7 @@ Engine_Quartz : CroneEngine {
 		[
 			\time, \size, \shape, \pitch, \density,
 			\time_rnd, \size_rnd, \shape_rnd, \pitch_rnd,
-			\feedback, \drywet, \reverb,
+			\feedback, \drywet, \reverb, \filter, \resonance,
 			\freeze, \seed, \quality, \mono, \gain,
 			\source, \note, \gate, \octave, \glide, \release,
 			\threshold, \dry_level, \trig, \clocked, \use_sample, \samp_speed
