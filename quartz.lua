@@ -120,7 +120,7 @@ local help_clock
 local cloud_on = true
 local frozen = false
 local needs_restart = false
-local midi_in
+local midi_ins = {}       -- the one or two MIDI devices we listen to
 local held_notes = {}     -- notes held on MIDI or the grid, newest last
 local specks = {}         -- grains drawn on the screen and grid
 -- view state, declared early so param actions can reach it
@@ -361,7 +361,11 @@ local function add_params()
   params:add_number("grid_dx", "grid key dx", 1, 7, 1)
   params:add_number("grid_dy", "grid key dy", 1, 12, 5)
   params:add_number("midi_device", "midi device", 1, 16, 1)
-  params:set_action("midi_device", function(v) connect_midi(v) end)
+  params:set_action("midi_device", function() connect_midi() end)
+  -- a second controller, so a keyboard and knobs can be used together
+  params:add_number("midi_device_2", "midi device 2", 0, 16, 0,
+    function(p) return p:get() == 0 and "off" or tostring(p:get()) end)
+  params:set_action("midi_device_2", function() connect_midi() end)
 end
 
 -- MIDI: last-note priority, plays the synth voice in midi mode
@@ -375,27 +379,37 @@ local function play_top_note()
   end
 end
 
--- listen to a MIDI device: notes play synth midi, the sustain pedal freezes
-function connect_midi(dev)
-  if midi_in then midi_in.event = nil end
-  midi_in = midi.connect(dev)
-  midi_in.event = function(data)
-    local msg = midi.to_msg(data)
-    if msg.type == "note_on" and msg.vel > 0 then
-      for i = #held_notes, 1, -1 do
-        if held_notes[i] == msg.note then table.remove(held_notes, i) end
-      end
-      table.insert(held_notes, msg.note)
-      play_top_note()
-    elseif msg.type == "note_off" or (msg.type == "note_on" and msg.vel == 0) then
-      for i = #held_notes, 1, -1 do
-        if held_notes[i] == msg.note then table.remove(held_notes, i) end
-      end
-      play_top_note()
-    elseif msg.type == "cc" and msg.cc == 64 then
-      set_frozen(msg.val >= 64)
-    elseif msg.type == "cc" and msg.cc >= 16 and msg.cc <= 18 then
-      knob_cc(msg.cc - 15, msg.val)   -- EL4P knobs 1 to 3
+-- notes play synth midi, the sustain pedal freezes, CCs 16 to 18 are knobs
+local function midi_event(data)
+  local msg = midi.to_msg(data)
+  if msg.type == "note_on" and msg.vel > 0 then
+    for i = #held_notes, 1, -1 do
+      if held_notes[i] == msg.note then table.remove(held_notes, i) end
+    end
+    table.insert(held_notes, msg.note)
+    play_top_note()
+  elseif msg.type == "note_off" or (msg.type == "note_on" and msg.vel == 0) then
+    for i = #held_notes, 1, -1 do
+      if held_notes[i] == msg.note then table.remove(held_notes, i) end
+    end
+    play_top_note()
+  elseif msg.type == "cc" and msg.cc == 64 then
+    set_frozen(msg.val >= 64)
+  elseif msg.type == "cc" and msg.cc >= 16 and msg.cc <= 18 then
+    knob_cc(msg.cc - 15, msg.val)   -- EL4P knobs 1 to 3
+  end
+end
+
+-- listen to both chosen MIDI devices at once
+function connect_midi()
+  for _, m in ipairs(midi_ins) do m.event = nil end
+  midi_ins = {}
+  for _, id in ipairs({"midi_device", "midi_device_2"}) do
+    local port = params:get(id)
+    if port > 0 then
+      local m = midi.connect(port)
+      m.event = midi_event
+      table.insert(midi_ins, m)
     end
   end
 end
@@ -1140,7 +1154,7 @@ end
 function cleanup()
   if not needs_restart then params:write(last_state()) end
   osc.event = prev_osc_event
-  if midi_in then midi_in.event = nil end
+  for _, m in ipairs(midi_ins) do m.event = nil end
   if g.device then
     g:all(0)
     g:refresh()
