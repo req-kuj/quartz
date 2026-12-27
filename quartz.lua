@@ -4,16 +4,11 @@
 --
 -- encoder 1: page
 -- encoder 2, 3: knobs shown
--- key 2: freeze
--- key 3: cloud on/off
--- key 1 + key 3: grain burst
--- key 1 + key 2: random patch
+-- arc: same as encoders
+--
 -- hold key 1: help
 --
--- grid shows the cloud
--- arc 1 = encoder 1 (page)
--- arc 2, 3 = encoder 2, 3
--- crow: set up in PARAMS
+-- grid: shows the grains
 
 -- how the files fit together:
 --   quartz.lua            this script: params, pages, controls, screen, grid, arc
@@ -36,7 +31,7 @@ local PLUGIN = PLUGIN_DIR .. "/Quartz.so"
 
 -- option lists, in the order the engine expects (quality is Beads' media mode)
 local QUALITY = {"dirty tape", "clean tape", "vintage digital", "digital"}
-local SOURCES = {"grains", "synth drone", "synth follow", "synth midi", "sample"}
+local SOURCES = {"live grains", "synth drone", "synth follow", "synth midi", "sample"}
 -- engine voice for each source (sample feeds the grains like live input)
 local ENGINE_SOURCE = {0, 1, 2, 3, 0}
 
@@ -47,35 +42,32 @@ local function is_synth()
 end
 
 -- each page is named after its encoder 2 knob; like Beads, the main
--- knobs share a page with their attenurandomizer
+-- knobs share a page with their attenurandomizer. source comes first, then
+-- the knobs in the order they sit on Beads, top to bottom and left to right
 local PATCH_PAGE = {name = "patch", a = "random_patch", b = "reset_patch", actions = true}
-local SAMPLE_PAGE = {name = "sample", a = "sample_file", b = "sample_speed"}
 local pages = {
+  {name = "source", a = "source", b = "octave"},   -- b is the file for sample
+  {name = "density", a = "density", b = "drywet"},
   {name = "time", a = "time", b = "time_rnd"},
+  {name = "pitch", a = "pitch", b = "pitch_rnd"},
   {name = "size", a = "size", b = "size_rnd"},
   {name = "shape", a = "shape", b = "shape_rnd"},
-  {name = "pitch", a = "pitch", b = "pitch_rnd"},
-  {name = "density", a = "density", b = "drywet"},
   {name = "feedback", a = "feedback", b = "cloud_reverb"},
   {name = "quality", a = "quality", b = "gain"},
-  {name = "source", a = "source", b = "octave"},
   PATCH_PAGE,
 }
 local page = 1
 
--- the sample page only exists while the sample source is chosen
-local function rebuild_pages(with_sample)
-  local has = pages[#pages - 1] == SAMPLE_PAGE
-  if with_sample and not has then
-    table.insert(pages, #pages, SAMPLE_PAGE)
-  elseif not with_sample and has then
-    table.remove(pages, #pages - 1)
-  end
-  page = util.clamp(page, 1, #pages)
+-- the two params on the current page. with the sample source, the source
+-- page's second knob picks the file
+local function page_ids()
+  local a_id, b_id = pages[page].a, pages[page].b
+  if a_id == "source" and params:get("source") == 5 then b_id = "sample_file" end
+  return a_id, b_id
 end
 
 -- voice params that only matter for some sources
--- (source: 1 grains, 2 synth drone, 3 synth follow, 4 synth midi)
+-- (source: 1 live grains, 2 synth drone, 3 synth follow, 4 synth midi)
 local ONLY_FOR = {
   grid_lowest = {4},
   grid_dx = {4},
@@ -257,15 +249,30 @@ function set_frozen(state)
   crowio.update_freeze()
 end
 
--- file browser for samples, opened from the sample page
+-- file browser for samples, opened from the source page. encoder 3, arc, or
+-- a MIDI knob opens it. encoder 2, arc, or a MIDI knob scrolls, key 3 picks
 local selecting = false
 function open_sample_browser()
-  if selecting then return end
+  -- PARAMS has its own way to the browser, so stay out of its way there
+  if selecting or norns.menu.status() then return end
   selecting = true
+  arc_acc = {0, 0}
   fileselect.enter(_path.audio, function(path)
     selecting = false
     if path and path ~= "cancel" then params:set("sample_file", path) end
   end)
+  -- encoder 3 previews files in the browser. ignore it for a moment, so the
+  -- turn that opened the browser doesn't also start a preview
+  local opened = util.time()
+  norns.encoders.callback = function(n, d)
+    if n == 3 and util.time() - opened < 0.5 then return end
+    fileselect.enc(n, d)
+  end
+end
+
+-- move the open file browser by d files
+local function scroll_browser(d)
+  if d ~= 0 and #fileselect.display_list > 0 then fileselect.enc(2, d) end
 end
 
 -- every setting lives in a param, so PARAMS, presets, crow, and the
@@ -333,7 +340,6 @@ local function add_params()
     if engine.scope then engine.scope((v >= 2 and v <= 4) and 1 or 0) end
     scope_pts = nil
     engine.use_sample(v == 5 and 1 or 0)
-    rebuild_pages(v == 5)
     -- release any held notes when leaving or entering synth midi
     for i = #held_notes, 1, -1 do held_notes[i] = nil end
     engine.gate(0)
@@ -462,12 +468,14 @@ function enc(n, d)
     dice_acc, reset_acc = 0, 0
   elseif pages[page].actions then
     patch_enc(n, d)
-  elseif n == 2 and pages[page].a == "sample_file" then
-    open_sample_browser()
-  elseif n == 2 then
-    if active(pages[page].a) then params:delta(pages[page].a, d) end
-  elseif n == 3 then
-    if active(pages[page].b) then params:delta(pages[page].b, d) end
+  else
+    local a_id, b_id = page_ids()
+    local id = n == 2 and a_id or b_id
+    if id == "sample_file" then
+      open_sample_browser()
+    elseif active(id) then
+      params:delta(id, d)
+    end
   end
 end
 
@@ -511,7 +519,7 @@ function key(n, z)
   end
 end
 
--- main view. grains and sample show a tape: the record head sits on the
+-- main view. live grains and sample show a tape: the record head sits on the
 -- left, recorded audio flows right as it ages, and each grain is a tick
 -- on the tape at its time position. pitch makes a grain drift: toward the
 -- record head when higher, away when lower. freeze stops the tape, and the
@@ -774,7 +782,7 @@ end
 -- one to show on the arc
 local function page_param(n)
   if pages[page].actions then return nil end
-  local id = n == 1 and pages[page].a or pages[page].b
+  local id = select(n, page_ids())
   if id == "sample_file" then return nil end
   return active(id) and id or nil
 end
@@ -797,7 +805,34 @@ end
 -- don't jump. the nudge is scaled by the room left on each side, so the knob
 -- and the value line up as you turn toward either end
 local KNOB_MAX_RATE = 4   -- keeps a small turn near the knob's end from leaping
+local KNOB_OPEN = 3 / 127 -- knob travel that opens the file browser, so jitter can't
 local knob = {{}, {}, {}}
+
+-- the new 0..1 position for something at pos when knob k turns from last to
+-- x. id says what is being turned. k.want keeps the travel between steps,
+-- so start from pos unless this knob was the last to move it
+local function nudge(k, id, pos, last, x)
+  if k.id ~= id or math.abs(k.pos - pos) > 0.001 then k.want = pos end
+  local rate
+  if x > last then
+    rate = math.min(KNOB_MAX_RATE, (1 - k.want) / (1 - last))
+  else
+    rate = math.min(KNOB_MAX_RATE, k.want / last)
+  end
+  k.want = util.clamp(k.want + (x - last) * rate, 0, 1)
+  return k.want
+end
+
+-- with the file browser open, a full turn of the knob covers the folder
+local function knob_scroll(k, last, x)
+  local steps = #fileselect.display_list - 1
+  if steps < 1 then return end
+  local list = fileselect.list   -- a new table for each folder
+  local want = nudge(k, list, fileselect.pos / steps, last, x)
+  scroll_browser(util.round(want * steps) - fileselect.pos)
+  k.id, k.pos = list, fileselect.pos / steps
+end
+
 function knob_cc(n, val)
   if n == 1 then
     local new_page = math.floor(val * #pages / 128) + 1
@@ -805,27 +840,27 @@ function knob_cc(n, val)
     -- knob jitter can't undo a page turn made on the arc or encoder 1
     local moved = knob[1].page and knob[1].page ~= new_page
     knob[1].page = new_page
-    if moved and new_page ~= page then enc(1, new_page - page) end
+    if moved and new_page ~= page and not selecting then enc(1, new_page - page) end
     return
   end
   local k, x = knob[n], val / 127
   local last = k.x
   k.x = x
-  local id = page_param(n - 1)
   -- the first message only tells us where the knob is sitting
-  if not id or not last or x == last then return end
-  local pos, _, steps = param_shape(id)
-  -- start from the param's value unless this knob was the last to set it;
-  -- k.want keeps the travel between steps of a stepped param
-  if k.id ~= id or math.abs(k.pos - pos) > 0.001 then k.want = pos end
-  if x > last then
-    local rate = math.min(KNOB_MAX_RATE, (1 - k.want) / (1 - last))
-    k.want = k.want + (x - last) * rate
-  else
-    local rate = math.min(KNOB_MAX_RATE, k.want / last)
-    k.want = k.want - (last - x) * rate
+  if not last or x == last then return end
+  if selecting then return knob_scroll(k, last, x) end
+  if select(n - 1, page_ids()) == "sample_file" then
+    k.open = (k.open or 0) + x - last
+    if math.abs(k.open) >= KNOB_OPEN then
+      k.open = 0
+      open_sample_browser()
+    end
+    return
   end
-  k.want = util.clamp(k.want, 0, 1)
+  local id = page_param(n - 1)
+  if not id then return end
+  local pos, _, steps = param_shape(id)
+  nudge(k, id, pos, last, x)
   local p = params:lookup_param(id)
   if p.t == params.tOPTION then
     params:set(id, util.round(k.want * (steps - 1)) + 1)
@@ -886,6 +921,7 @@ end
 -- arc turns: ring 1 pages, rings 2 and 3 edit the page's knobs
 a.delta = function(n, d)
   if n == 1 then
+    if selecting then return end
     -- ring 1 flips pages, like encoder 1
     arc_page_acc = arc_page_acc + d
     if math.abs(arc_page_acc) >= 24 then
@@ -896,6 +932,16 @@ a.delta = function(n, d)
   end
   if n > 3 then return end
   n = n - 1   -- rings 2 and 3 are encoders 2 and 3
+  -- the sample file: a bit of travel opens the browser, then each bit scrolls
+  if selecting or select(n, page_ids()) == "sample_file" then
+    arc_acc[n] = arc_acc[n] + d
+    if math.abs(arc_acc[n]) >= 16 then
+      local step = arc_acc[n] > 0 and 1 or -1
+      arc_acc[n] = 0
+      if selecting then scroll_browser(step) else open_sample_browser() end
+    end
+    return
+  end
   local id = page_param(n)
   if not id then return end
   local p = params:lookup_param(id)
@@ -1007,7 +1053,8 @@ function draw_panel(x0)
   screen.rect(x0 + 0.5, y0 - 1.5, 71 * PANEL_SCALE, 60)
   screen.stroke()
 
-  local on = {[pages[page].a] = true, [pages[page].b] = true}
+  local a_id, b_id = page_ids()
+  local on = {[a_id] = true, [b_id] = true}
   for _, k in ipairs(PANEL_KNOBS) do
     local id, cx, cy = k[1], px(k[2]), py(k[3])
     local r = k[4] and 3.5 or 2.2
@@ -1113,7 +1160,7 @@ function redraw()
   screen.move(128, 7)
   -- the title is the first knob's label, so it follows synth relabels
   local title = pages[page].name
-  if not pages[page].actions and pages[page] ~= SAMPLE_PAGE then
+  if not pages[page].actions then
     title = param_label(pages[page].a)
   end
   screen.text_right(title .. " " .. page .. "/" .. #pages)
@@ -1134,8 +1181,9 @@ function redraw()
     screen.text_right(cloud_on and "" or "cloud off")
   end
 
-  draw_param(pages[page].a, 0)
-  draw_param(pages[page].b, 66)
+  local a_id, b_id = page_ids()
+  draw_param(a_id, 0)
+  draw_param(b_id, 66)
   screen.update()
 end
 

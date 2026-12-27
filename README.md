@@ -36,18 +36,18 @@ The screen shows the tape, the way the Beads manual pictures it. The bar on the 
 
 ## Pages
 
-Each page is named after its first knob. The first four pair a main knob with its attenurandomizer, the way Beads does.
+Each page is named after its first knob. Source comes first, then the main knobs in the order they sit on Beads, top to bottom and left to right. Time, pitch, size and shape pair the knob with its attenurandomizer.
 
 | Page | Encoder 2 | Encoder 3 |
 |---|---|---|
-| 1 time | how far back in the recording grains read from | attenurandom |
-| 2 size | grain length; all the way right is delay mode | attenurandom |
-| 3 shape | grain envelope, clicky to soft swells | attenurandom |
+| 1 source | what feeds the cloud (below) | octave for synth follow and synth midi, file for sample |
+| 2 density | center is silent, left is steady, right is random | dry/wet |
+| 3 time | how far back in the recording grains read from | attenurandom |
 | 4 pitch | shown as intervals, like `+5th` or `-oct` | attenurandom, starts at zero to stay in tune |
-| 5 density | center is silent, left is steady, right is random | dry/wet |
-| 6 feedback | longer, smeared tails | reverb: subtle below 0.5, a big wash above 0.7 |
-| 7 quality | dirty tape, clean tape, vintage digital, digital | input gain |
-| 8 source | what feeds the cloud (below) | octave, for synth follow and synth midi |
+| 5 size | grain length; all the way right is delay mode | attenurandom |
+| 6 shape | grain envelope, clicky to soft swells | attenurandom |
+| 7 feedback | longer, smeared tails | reverb: subtle below 0.5, a big wash above 0.7 |
+| 8 quality | dirty tape, clean tape, vintage digital, digital | input gain |
 | patch | randomize: every few clicks rolls a new patch | reset: turn until the bar fills |
 
 Randomize leaves the attenurandomizers alone. Neither randomize nor reset touches your source or MIDI setup.
@@ -60,15 +60,15 @@ Freeze holds the buffer so you can scrub it with time. Grains keep playing from 
 
 | Source | What you hear |
 |---|---|
-| grains | your live input, turned into a cloud |
+| live grains | your live input, turned into a cloud |
 | synth drone | the wavetable synth, playing nonstop at the pitch you set |
 | synth follow | the synth playing the notes it hears from your input |
 | synth midi | the synth played from a MIDI keyboard or the grid. Sustain pedal freezes |
 | sample | a sound file from `dust/audio`, looping into the grains like live input |
 
-The sample source adds a page before patch. Turn encoder 2 there to open the file browser (key 3 picks, key 2 backs out). Encoder 3 sets speed from -2x to 2x, so reverse works too.
+With the sample source, encoder 3 opens the file browser. Encoder 2 scrolls, encoder 3 previews, key 3 picks, and key 2 backs out. Arc and MIDI knobs can open it and scroll too. Sample speed is in PARAMS, from -2x to 2x, so reverse works too.
 
-![sample page](docs/images/sample_page_loaded.png)
+![sample source](docs/images/sample_page_loaded.png)
 
 In the synth sources, the screen relabels knobs that change meaning, page titles included.
 
@@ -76,7 +76,7 @@ In the synth sources, the screen relabels knobs that change meaning, page titles
 
 ## Grid, arc, MIDI knobs, crow
 
-Grid mirrors the cloud. In synth midi it turns into a keyboard laid out like [doubledecker](https://github.com/sixolet/doubledecker): a semitone per key across, a fourth per row up. C keys are brighter, and held notes light up, including ones from a MIDI keyboard.
+Grid shows the grains. In synth midi it turns into a keyboard laid out like [doubledecker](https://github.com/sixolet/doubledecker): a semitone per key across, a fourth per row up. C keys are brighter, and held notes light up, including ones from a MIDI keyboard.
 
 Arc lines up with norns sitting above it: ring 1 turns pages, rings 2 and 3 match encoders 2 and 3. Pages and choices sweep like a knob, lower left to lower right.
 
@@ -97,7 +97,7 @@ Crow is set up in PARAMS > crow. Inputs: seed clock, freeze gate, CV to any knob
 - Synth follow tracks single notes. Chords confuse it, and bass tracks best.
 - Crow support hasn't been tested on hardware yet.
 - Samples must be WAV, AIFF, or FLAC. MP3 won't load. The whole file loops.
-- Grains mode uses about 35% CPU on a stock norns, more with high density and big grains.
+- Live grains uses about 35% CPU on a stock norns, more with high density and big grains.
 - The tape's audio and the scope are live from the engine, but the grain ticks are drawn from your settings, so they show the shape of the cloud rather than each actual grain.
 - Plug in grid and arc before powering norns. Hot-plugging can brown it out. If either runs iii firmware, hold its key (top-left on grid) while plugging in and look for the "particles" pattern to switch it to standard mode.
 
