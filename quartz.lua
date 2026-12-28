@@ -111,7 +111,7 @@ local RESET_TURNS = 24             -- clicks needed to reset, so it can't happen
 local show_help = true   -- splash on launch
 local splash_count
 local help_clock
-local cloud_on = true
+local seed_on = true
 local frozen = false
 local needs_restart = false
 local midi_ins = {}       -- the one or two MIDI devices we listen to
@@ -142,16 +142,16 @@ end
 -- settings are remembered between sessions
 local function last_state() return norns.state.data .. "last.pset" end
 
--- Beads' seed button state: locked while the cloud is on, pressed during a burst
+-- Beads' seed button state: locked while seed is on, pressed during a burst
 local function seed_state()
-  if cloud_on then return 2 end
+  if seed_on then return 2 end
   return burst and 1 or 0
 end
 
 -- send the seed state, and push density up while a burst is held
 local function update_seed()
   engine.seed(seed_state())
-  -- a burst sprays dense random grains whether the cloud is on or off,
+  -- a burst sprays dense random grains whether seed is on or off,
   -- then density goes back to where the knob is
   if burst then
     engine.density(0.98)
@@ -500,7 +500,7 @@ function enc(n, d)
   end
 end
 
--- keys: 2 freezes, 3 toggles the cloud, and key 1 adds a second layer
+-- keys: 2 freezes, 3 toggles seed, and key 1 adds a second layer
 -- (hold for help, with 2 for a random patch, with 3 for a burst)
 function key(n, z)
   if n == 1 then
@@ -527,14 +527,14 @@ function key(n, z)
     set_frozen(not frozen)
   elseif n == 3 then
     if k1_held then
-      -- key 1 + key 3: burst of grains while held, cloud on or off
+      -- key 1 + key 3: burst of grains while held, seed on or off
       if help_clock then clock.cancel(help_clock) help_clock = nil end
       show_help = false
       burst = z == 1
       update_seed()
     elseif z == 1 then
       show_help = false
-      cloud_on = not cloud_on
+      seed_on = not seed_on
       update_seed()
     end
   end
@@ -614,7 +614,7 @@ end
 
 -- add grains at the rate density sets
 local function spawn_grains()
-  if not (cloud_on or burst) then return end
+  if not (seed_on or burst) then return end
   local d = params:get("density")
   if burst then
     for _ = 1, 3 do spawn_speck() end
@@ -637,7 +637,7 @@ local function spawn_grains()
 end
 
 -- age the grains; shape blends a sharp decay into a rise-and-fall swell,
--- brightness follows the cloud's actual loudness
+-- brightness follows the actual loudness
 local function update_specks()
   spawn_grains()
   local amp = crowio.amp
@@ -991,7 +991,7 @@ local function param_label(id)
       name = "wavetable"
       value = "bank " .. util.clamp(math.floor(params:get("feedback") * 12) + 1, 1, 12)
     elseif id == "drywet" then
-      name = "osc/cloud"
+      name = "osc/grains"
     elseif id == "quality" then
       name = "bit depth"
       value = SYNTH_BITS[params:get("quality")]
@@ -1100,11 +1100,11 @@ function draw_panel(x0)
   screen.pixel(px(28.3), py(72.4))
   screen.fill()
 
-  -- illuminated buttons: freeze top left, seed (cloud) top right
+  -- illuminated buttons: freeze top left, seed top right
   screen.level(frozen and 15 or 3)
   screen.circle(px(7.9), py(99.7), 2.5)
   screen.fill()
-  screen.level(cloud_on and 15 or 3)
+  screen.level(seed_on and 15 or 3)
   screen.circle(px(61.3), py(99.7), 2.5)
   screen.fill()
 
@@ -1123,7 +1123,7 @@ local HELP_LINES = {
   {"encoder 1", "page"},
   {"encoder 2, 3", "knobs"},
   {"key 2", "freeze"},
-  {"key 3", "cloud"},
+  {"key 3", "seed"},
   {"key 1 + 3", "burst"},
   {"key 1 + 2", "random"},
 }
@@ -1192,14 +1192,14 @@ function redraw()
 
   screen.level(frozen and 15 or 2)
   screen.move(0, 43)
-  screen.text(frozen and "frozen" or "")
-  screen.level(cloud_on and 2 or 15)
+  screen.text(frozen and "freeze" or "")
+  screen.level(seed_on and 2 or 15)
   screen.move(128, 43)
   if burst then
     screen.level(15)
     screen.text_right("burst")
   else
-    screen.text_right(cloud_on and "" or "cloud off")
+    screen.text_right(seed_on and "" or "seed off")
   end
 
   local a_id, b_id = page_ids()

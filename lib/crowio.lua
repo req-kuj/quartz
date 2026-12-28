@@ -1,6 +1,6 @@
 -- crow i/o for quartz
 -- inputs: seed clock/gate, freeze gate, cv to a knob, v/oct to pitch
--- outputs: followed pitch, cloud envelope, random cv, freeze gate
+-- outputs: followed pitch, grain envelope, random cv, freeze gate
 --
 -- everything is chosen in PARAMS > crow. quartz.lua calls add_params()
 -- while building its params, then init() once the engine is running.
@@ -98,7 +98,7 @@ end
 function M.add_params(context)
   ctx = context
   params:add_separator("crow")
-  -- inputs start off: a seed clock set but unpatched would silence the cloud
+  -- inputs start off: a seed clock set but unpatched would silence the grains
   local defaults = {1, 1}
   for i = 1, 2 do
     params:add_option("crow_in_" .. i, "in " .. i, IN_MODES, defaults[i])

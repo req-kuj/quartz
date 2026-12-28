@@ -1,6 +1,6 @@
 # quartz
 
-A granular texture synth for [norns](https://monome.org/docs/norns/), running the open-source Beads DSP by Emilie Gillet. Feed it audio and it becomes a cloud of grains, or play its wavetable synth.
+A granular texture synth for [norns](https://monome.org/docs/norns/), running the open-source Beads DSP by Emilie Gillet. Feed it audio and it plays it back as overlapping grains, or play its wavetable synth.
 
 ![quartz main screen](docs/images/main.png)
 
@@ -23,7 +23,7 @@ To update, delete `dust/code/quartz` and install again. If an update includes a 
 | Encoder 1 | page |
 | Encoder 2, 3 | the two knobs shown on the page |
 | Key 2 | freeze |
-| Key 3 | cloud on/off |
+| Key 3 | seed: continuous grains on/off |
 | Key 1 + key 3 | burst of grains while held |
 | Key 1 + key 2 | random patch |
 | Hold key 1 | help |
@@ -40,7 +40,7 @@ Each page is named after its first knob. Source comes first, then the main knobs
 
 | Page | Encoder 2 | Encoder 3 |
 |---|---|---|
-| 1 source | what feeds the cloud (below) | octave for synth follow and synth midi, file for sample |
+| 1 source | what Quartz plays (below) | octave for synth follow and synth midi, file for sample |
 | 2 density | center is silent, left is steady, right is random | dry/wet |
 | 3 time | how far back in the recording grains read from | attenurandom |
 | 4 pitch | shown as intervals, like `+5th` or `-oct` | attenurandom, starts at zero to stay in tune |
@@ -63,7 +63,7 @@ Freeze holds the buffer so you can scrub it with time. Grains keep playing from 
 
 | Source | What you hear |
 |---|---|
-| live grains | your live input, turned into a cloud |
+| live grains | your live input, turned into grains |
 | synth drone | the wavetable synth, playing nonstop at the pitch you set |
 | synth follow | the synth playing the notes it hears from your input |
 | synth midi | the synth played from a MIDI keyboard or the grid. Sustain pedal freezes |
@@ -93,7 +93,7 @@ A MIDI controller with knobs can work like arc. Built for the [EL4P](https://sto
 
 Set "midi device" in PARAMS to the controller's slot in SYSTEM > DEVICES > MIDI. To use a keyboard and knobs together, set "midi device 2" to the other one's slot. Knobs nudge a value from where it is, so nothing jumps when you change pages. If a knob is at its end, turn it back a little and then forward again. On the patch page, use the norns encoders. Extra knobs can be assigned in PARAMETERS > MAP.
 
-Crow is set up in PARAMS > crow. Inputs: seed clock, freeze gate, CV to any knob, or V/oct to pitch. Outputs: followed pitch, the cloud's envelope, random CV, or a freeze gate.
+Crow is set up in PARAMS > crow. Inputs: seed clock, freeze gate, CV to any knob, or V/oct to pitch. Outputs: followed pitch, the envelope of the sound, random CV, or a freeze gate.
 
 ## Known limits
 
@@ -101,7 +101,7 @@ Crow is set up in PARAMS > crow. Inputs: seed clock, freeze gate, CV to any knob
 - Crow support hasn't been tested on hardware yet.
 - Samples must be WAV, AIFF, or FLAC. MP3 won't load. The whole file loops.
 - Live grains uses about 35% CPU on a stock norns, more with high density and big grains.
-- The tape's audio and the scope are live from the engine, but the grain ticks are drawn from your settings, so they show the shape of the cloud rather than each actual grain.
+- The tape's audio and the scope are live from the engine, but the grain ticks are drawn from your settings, so they show the overall pattern rather than each actual grain.
 - Plug in grid and arc before powering norns. Hot-plugging can brown it out. If either runs iii firmware, hold its key (top-left on grid) while plugging in and look for the "particles" pattern to switch it to standard mode.
 
 ## Building the sound engine
